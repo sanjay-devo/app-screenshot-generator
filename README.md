@@ -1,4 +1,4 @@
-# ShotKit — Store Screenshot Generator
+# AppShot — Store Screenshot Generator
 
 Single-file (`index.html`) screenshot generator for **Google Play** (first priority) and the **App Store**. Runs fully in the browser — no backend, no accounts.
 

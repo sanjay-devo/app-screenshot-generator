@@ -3,7 +3,10 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>ShotKit — Google Play & App Store Screenshot Generator</title>
+<title>AppShot — Google Play & App Store Screenshot Generator</title>
+<link rel="icon" type="image/webp" href="assets/icon-96.webp">
+<link rel="apple-touch-icon" href="assets/icon-512.webp">
+<meta name="theme-color" content="#E60012">
 <meta name="description" content="Free, local screenshot generator for Google Play and App Store listings. No backend, no accounts." />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -43,7 +46,7 @@ svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-widt
 header{position:sticky;top:0;z-index:100;background:var(--bg);border-bottom:1px solid var(--border)}
 .bar{max-width:1280px;margin:0 auto;padding:14px 1.5rem;display:flex;align-items:center;gap:12px}
 .mark{display:flex;align-items:center;gap:10px;font-weight:700;font-size:1.125rem;letter-spacing:-.02em;margin-right:auto}
-.mark i{width:22px;height:22px;background:var(--primary);display:block}
+.mark img{width:32px;height:32px;display:block;border-radius:0}
 .mark small{font-family:var(--mono);font-size:.75rem;color:var(--muted);font-weight:500;letter-spacing:0}
 
 /* intro */
@@ -175,7 +178,7 @@ main{min-width:0}
 <body>
 <header>
   <div class="bar">
-    <div class="mark"><i></i>ShotKit</div>
+    <div class="mark"><img src="assets/icon-96.webp" width="32" height="32" alt="AppShot logo">AppShot</div>
     <button class="btn ghost sq" id="themeBtn" aria-label="Toggle theme"></button>
     <button class="btn primary" id="zipBtn"><svg class="i"><use href="#i-download"/></svg><span class="hide-sm">Download all</span> ZIP</button>
   </div>
@@ -249,7 +252,7 @@ main{min-width:0}
 
 <script>
 /* =====================================================================
-   ShotKit dashboard. Holds NO template code.
+   AppShot dashboard. Holds NO template code.
    Templates live in /templates/<id>.html and are listed in
    /templates/index.json. Each template file sets window.ShotTemplate
    ({id,name,version,fonts,fontFaces,defaults,fields,sample,render}).
