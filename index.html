@@ -227,6 +227,12 @@ main{min-width:0}
       <div class="cc" data-key="textColor" data-label="Text"></div>
       <div class="quick" id="txtQuick"></div>
     </details>
+
+    <details class="sec stack" id="accentSec" style="display:none">
+      <summary><h3>Accent color</h3></summary>
+      <div class="cc" data-key="accent" data-label="Accent"></div>
+      <div class="hint">Wrap words in *stars* in a title to colour them.</div>
+    </details>
   </aside>
 
   <main>
@@ -282,7 +288,7 @@ const PRESETS=[
 ];
 
 /* ---------- State ---------- */
-const state={ template:null, size:'play', frame:'android', bgMode:'gradient', preset:'ocean', c1:'#16426b', c2:'#5f9fcd', text:'light', textColor:'#FFFFFF', cards:[] };
+const state={ template:null, size:'play', frame:'android', bgMode:'gradient', preset:'ocean', c1:'#16426b', c2:'#5f9fcd', text:'light', textColor:'#FFFFFF', accent:'#F75F7C', cards:[] };
 let TPL=null, REGISTRY=[]; const CACHE={};
 let uid=0; const newCard=(o={})=>({id:++uid,img:null,title:'Your headline here',subtitle:'',badge:'none',...o});
 
@@ -317,7 +323,10 @@ async function useTemplate(id,{applyDefaults=true,seed=false}={}){
   try{
     const T=await loadTemplate(entry); TPL=T; state.template=entry.id;
     if(applyDefaults){ Object.assign(state,T.defaults||{}); state.textColor=(T.defaults&&T.defaults.textColor)||textFrom(state.text); }
-    if(seed&&!state.cards.length) (T.sample||[{}]).forEach(c=>state.cards.push(newCard(c)));
+    if(seed&&!state.cards.length) (T.sample||[{}]).forEach(c=>state.cards.push(newCard({...c,sampled:true})));
+    else { // cards still showing the previous template's sample text take this template's sample text
+      const smp=T.sample||[]; state.cards.forEach((c,i)=>{ if(c.sampled&&smp.length){ const x=smp[i%smp.length]; c.title=x.title||''; c.subtitle=x.subtitle||''; c.badge=x.badge||'none'; c.tilt=x.tilt||'auto'; } });
+    }
     $('#tplSel').value=entry.id;
     try{localStorage.setItem('shotkit-template',entry.id);}catch{}
     syncControls(); buildGrid();
@@ -329,7 +338,7 @@ const PREVIEW_W=420;
 function renderCard(card,cv){
   if(!TPL) return; const sz=SIZES[state.size], W=Math.round(PREVIEW_W*Math.min(2,window.devicePixelRatio||1)), H=Math.round(W*sz.h/sz.w);
   cv.width=W; cv.height=H; const ctx=cv.getContext('2d'); ctx.clearRect(0,0,W,H);
-  try{ TPL.render(ctx,W,H,card,state); }catch(e){ console.error(e); }
+  card.idx=state.cards.indexOf(card); try{ TPL.render(ctx,W,H,card,state); }catch(e){ console.error(e); }
 }
 const pending=new Set(); let raf=0;
 function schedule(card){ pending.add(card.id); if(!raf) raf=requestAnimationFrame(()=>{ raf=0; pending.forEach(id=>{ const c=state.cards.find(x=>x.id===id), cv=document.querySelector(`[data-cv="${id}"]`); if(c&&cv) renderCard(c,cv); }); pending.clear(); }); }
@@ -353,16 +362,16 @@ function buildGrid(){
     const el=document.createElement('div'); el.className='card'; el.style.animationDelay=(i*80)+'ms';
     el.innerHTML=`
       <div class="shot"><canvas data-cv="${card.id}"></canvas></div>
-      <div><label class="lbl">Title</label><textarea rows="2" data-k="title"></textarea></div>
-      ${f.subtitle && !(TPL&&TPL.id==='hero'&&card.badge==='none') && !(TPL&&TPL.id==='clean'&&i===2)?`<div><label class="lbl">${f.subtitle}</label><input type="text" data-k="subtitle" /></div>`:''}
+      <div><label class="lbl">${f.titleHint||'Title'}</label><textarea rows="2" data-k="title"></textarea></div>
+      ${f.subtitle && !(TPL&&TPL.id==='hero'&&card.badge==='none') && !(TPL&&TPL.id==='clean'&&i===2)?`<div><label class="lbl">${f.subtitle}</label>${f.subtitleMultiline?'<textarea rows="2" data-k="subtitle"></textarea>':'<input type="text" data-k="subtitle" />'}</div>`:''}
+      ${f.tilt?`<div><label class="lbl">Phone tilt</label><select data-k="tilt"><option value="auto">Auto (alternate)</option><option value="right">Tilt right</option><option value="left">Tilt left</option><option value="straight">Straight</option></select></div>`:''}
       <div class="actions">
         <button class="btn primary dl">${icon('download')}PNG</button>
         <button class="btn ghost sq" data-a="left" aria-label="Move left">${icon('left')}</button>
         <button class="btn ghost sq" data-a="right" aria-label="Move right">${icon('right')}</button>
         <button class="btn danger sq" data-a="del" aria-label="Delete">${icon('x')}</button>
       </div>`;
-    el.querySelectorAll('[data-k]').forEach(inp=>{ inp.value=card[inp.dataset.k]||(inp.tagName==='SELECT'?'none':''); inp.addEventListener('input',()=>{card[inp.dataset.k]=inp.value; autoSizeTextarea(inp); schedule(card);}); });
-    el.querySelectorAll('textarea[data-k]').forEach(autoSizeTextarea);
+    el.querySelectorAll('[data-k]').forEach(inp=>{ inp.value=card[inp.dataset.k]||(inp.tagName==='SELECT'?(inp.dataset.k==='tilt'?'auto':'none'):''); inp.addEventListener('input',()=>{card[inp.dataset.k]=inp.value; if(inp.dataset.k!=='tilt') card.sampled=false; autoSizeTextarea(inp); schedule(card);}); });
     el.querySelector('.shot').onclick=()=>replaceFor(card);
     el.querySelector('.dl').onclick=()=>downloadOne(card,i);
     el.querySelector('[data-a=del]').onclick=()=>{ state.cards.splice(state.cards.indexOf(card),1); buildGrid(); toast('Screenshot removed'); };
@@ -371,7 +380,7 @@ function buildGrid(){
     el.addEventListener('dragover',e=>{e.preventDefault(); el.classList.add('drag-over');});
     el.addEventListener('dragleave',()=>el.classList.remove('drag-over'));
     el.addEventListener('drop',async e=>{ e.preventDefault(); e.stopPropagation(); el.classList.remove('drag-over'); const file=[...e.dataTransfer.files].find(x=>x.type.startsWith('image/')); if(file){ card.img=await loadImg(file); schedule(card); toast('Screenshot replaced','ok'); } });
-    grid.appendChild(el); schedule(card);
+    grid.appendChild(el); el.querySelectorAll('textarea[data-k]').forEach(autoSizeTextarea); schedule(card);
   });
 }
 function move(card,d){ const i=state.cards.indexOf(card), j=i+d; if(j<0||j>=state.cards.length) return; [state.cards[i],state.cards[j]]=[state.cards[j],state.cards[i]]; buildGrid(); }
@@ -380,7 +389,7 @@ function move(card,d){ const i=state.cards.indexOf(card), j=i+d; if(j<0||j>=stat
 function loadImg(file){ return new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=rej; im.src=URL.createObjectURL(file); }); }
 async function addFiles(files){
   const imgs=[...files].filter(f=>f.type.startsWith('image/')); if(!imgs.length) return toast('Please choose image files','err');
-  for(const f of imgs){ try{ const im=await loadImg(f); const empty=state.cards.find(c=>!c.img); if(empty) empty.img=im; else state.cards.push(newCard({img:im})); }catch{ toast('Could not read '+f.name,'err'); } }
+  for(const f of imgs){ try{ const im=await loadImg(f); const empty=state.cards.find(c=>!c.img); if(empty) empty.img=im; else { const smp=(TPL&&TPL.sample)||[]; const x=smp.length?smp[state.cards.length%smp.length]:null; state.cards.push(newCard(x?{...x,img:im,sampled:true}:{img:im})); } }catch{ toast('Could not read '+f.name,'err'); } }
   buildGrid(); toast(`${imgs.length} screenshot${imgs.length>1?'s':''} added`,'ok');
 }
 let replaceTarget=null; function replaceFor(c){ replaceTarget=c; $('#replaceFile').click(); }
@@ -394,7 +403,7 @@ document.addEventListener('dragover',e=>e.preventDefault());
 document.addEventListener('drop',e=>{ e.preventDefault(); if(e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
 
 /* ---------- Export ---------- */
-function exportBlob(card){ const sz=SIZES[state.size], c=document.createElement('canvas'); c.width=sz.w; c.height=sz.h; const ctx=c.getContext('2d'); ctx.imageSmoothingQuality='high'; TPL.render(ctx,sz.w,sz.h,card,state); return new Promise(r=>c.toBlob(r,'image/png')); }
+function exportBlob(card){ const sz=SIZES[state.size], c=document.createElement('canvas'); c.width=sz.w; c.height=sz.h; const ctx=c.getContext('2d'); ctx.imageSmoothingQuality='high'; card.idx=state.cards.indexOf(card); TPL.render(ctx,sz.w,sz.h,card,state); return new Promise(r=>c.toBlob(r,'image/png')); }
 const fname=i=>`${state.template}-${String(i+1).padStart(2,'0')}-${SIZES[state.size].w}x${SIZES[state.size].h}.png`;
 function save(blob,name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); }
 async function downloadOne(card,i){ if(!TPL) return; toast('Rendering PNG…'); save(await exportBlob(card),fname(i)); toast('PNG downloaded','ok'); }
@@ -450,7 +459,8 @@ function shade(hex){ const n=parseInt(hex.slice(1),16),f=v=>Math.max(0,Math.min(
 function segment(el,val,on){ el.querySelectorAll('button').forEach(b=>{ b.classList.toggle('on',b.dataset.v===val); b.onclick=()=>on(b.dataset.v); }); }
 function syncControls(){
   segment($('#bgSeg'),state.bgMode,v=>{ state.bgMode=v; if(v==='gradient'&&state.c1===state.c2) state.c2=shade(state.c1); syncControls(); renderAll(); });
-  ['c1','c2','textColor'].forEach(k=>{ state[k]=normHex(state[k])||state[k]; paintCC(k); });
+  ['c1','c2','textColor','accent'].forEach(k=>{ state[k]=normHex(state[k])||state[k]; paintCC(k); });
+  $('#accentSec').style.display=(TPL&&TPL.fields&&TPL.fields.accent)?'block':'none';
   $('#colorRow').style.display=state.bgMode==='preset'?'none':'block';
   $('#c2wrap').style.display=state.bgMode==='gradient'?'block':'none';
   $('#presets').style.display=state.bgMode==='preset'?'grid':'none';

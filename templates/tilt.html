@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AppShot template · Bold Tilt</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Inter:wght@600;700&display=swap" />
+<style>
+  body{margin:0;padding:24px;background:#F2F2F2;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;color:#1A1A1A}
+  h1{font-size:1.5rem;margin:0 0 4px} p{margin:0 0 20px;color:#6b7473}
+  .row{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:20px}
+  canvas{width:100%;height:auto;border-radius:8px;border:1px solid #e3e6e6}
+</style>
+</head>
+<body>
+<h1>Bold Tilt</h1>
+<p>AppShot template file. Open the dashboard and pick it from the Template dropdown.</p>
+<div class="row" id="demo"></div>
+<script>
+/* =========================================================
+   AppShot template #3: Bold Tilt
+   Left-aligned bold headline, *word* = accent colour, small subtitle,
+   tilted grey-rim phone with soft shadow on a solid background.
+   Reads every dashboard setting: bgMode/c1/c2 (solid, gradient, presets),
+   textColor, accent, frame (android/iphone ratio), export size.
+   card = { img, title, subtitle, tilt:'auto'|'right'|'left'|'straight', idx }
+   ========================================================= */
+(function(){
+const HEAD = 'Poppins, "Segoe UI", system-ui, sans-serif';
+const BODY = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+function rr(ctx,x,y,w,h,r){ r=Math.max(0,Math.min(r,w/2,h/2)); ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+function setSpacing(ctx,px){ if('letterSpacing' in ctx) ctx.letterSpacing = px+'px'; }
+function fillBg(ctx,W,H,s){
+  if(s.bgMode==='solid'||s.c1===s.c2){ ctx.fillStyle=s.c1; ctx.fillRect(0,0,W,H); return; }
+  const g=ctx.createLinearGradient(0,0,W*0.35,H); g.addColorStop(0,s.c1); g.addColorStop(1,s.c2);
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+}
+/* "*word*" -> accent. Returns paragraphs of tokens {t, a} */
+function parse(text){
+  let acc=false; return (text||'').split('\n').map(par=>{
+    const out=[]; par.split(/(\*)/).forEach(seg=>{ if(seg==='*'){ acc=!acc; return; } seg.split(/(\s+)/).forEach(w=>{ if(w) out.push({t:w,a:acc}); }); });
+    return out;
+  });
+}
+function wrapTokens(ctx,pars,maxW){
+  const lines=[];
+  pars.forEach(tokens=>{
+    let line=[], w=0;
+    tokens.forEach(tk=>{
+      const isSp=/^\s+$/.test(tk.t), tw=ctx.measureText(tk.t).width;
+      if(isSp){ if(line.length){ line.push(tk); w+=tw; } return; }
+      if(line.length && w+tw>maxW){ while(line.length&&/^\s+$/.test(line[line.length-1].t)) line.pop(); lines.push(line); line=[]; w=0; }
+      line.push(tk); w+=tw;
+    });
+    while(line.length&&/^\s+$/.test(line[line.length-1].t)) line.pop();
+    lines.push(line);
+  });
+  return lines;
+}
+/* left-aligned rich text, auto-shrinks to maxLines; returns bottom y */
+function drawRich(ctx,{text,x,y,maxW,size,font,weight,color,accent,lh,maxLines,spacing}){
+  if(!text||!text.trim()) return y;
+  const pars=parse(text); let s=size, lines;
+  do{ ctx.font=`${weight} ${s}px ${font}`; setSpacing(ctx,s*spacing); lines=wrapTokens(ctx,pars,maxW);
+      const widest=Math.max(...lines.map(l=>l.reduce((a,t)=>a+ctx.measureText(t.t).width,0)));
+      if(lines.length<=maxLines && widest<=maxW) break; s*=0.95; } while(s>size*0.5);
+  ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+  lines.forEach((l,i)=>{ let cx=x; const by=y+s*0.92+i*s*lh;
+    l.forEach(t=>{ ctx.fillStyle=t.a?accent:color; ctx.fillText(t.t,cx,by); cx+=ctx.measureText(t.t).width; }); });
+  setSpacing(ctx,0);
+  return y+(lines.length-1)*s*lh+s*1.12;
+}
+function allAccent(text){ const t=(text||'').trim(); return t.length>2 && /^\*[^*]+\*$/.test(t.replace(/\s+/g,' ')); }
+
+/* grey-rim phone, centred on (cx,cy), rotated by ang (rad) */
+function drawPhone(ctx,cx,cy,w,h,ang,img,o){
+  const r=w*o.radius;
+  ctx.save(); ctx.translate(cx,cy); ctx.rotate(ang);
+  // a hint of perspective: lean the top edge slightly
+  ctx.transform(1,Math.tan(ang)*0.18,0,1,0,0);
+  const x=-w/2, y=-h/2;
+  // soft shadow
+  ctx.save(); ctx.shadowColor='rgba(60,20,30,.38)'; ctx.shadowBlur=w*0.09; ctx.shadowOffsetX=-Math.sign(ang)*w*0.02; ctx.shadowOffsetY=w*0.035;
+  rr(ctx,x,y,w,h,r); ctx.fillStyle=o.rim; ctx.fill(); ctx.restore();
+  // rim with subtle edge
+  rr(ctx,x,y,w,h,r); ctx.fillStyle=o.rim; ctx.fill();
+  ctx.strokeStyle='rgba(0,0,0,.12)'; ctx.lineWidth=w*0.003; ctx.stroke();
+  const b1=w*0.02; rr(ctx,x+b1,y+b1,w-2*b1,h-2*b1,r-b1); ctx.fillStyle='#D8D8D8'; ctx.fill();
+  const b1b=b1+w*0.0015; rr(ctx,x+b1b,y+b1b,w-2*b1b,h-2*b1b,r-b1b); ctx.fillStyle='#FFFFFF'; ctx.fill();
+  const b2=w*0.034, sx=x+b1+b2, sy=y+b1+b2, sw=w-2*(b1+b2), sh=h-2*(b1+b2), sr=r-b1-b2*0.8;
+  ctx.save(); rr(ctx,sx,sy,sw,sh,sr); ctx.clip();
+  if(img){ const sc=Math.max(sw/img.width,sh/img.height); ctx.drawImage(img,sx+(sw-img.width*sc)/2,sy,img.width*sc,img.height*sc); }
+  else { const g=ctx.createLinearGradient(sx,sy,sx,sy+sh); g.addColorStop(0,'#f4f4f6'); g.addColorStop(1,'#e2e4ea'); ctx.fillStyle=g; ctx.fillRect(sx,sy,sw,sh);
+    ctx.fillStyle='#8a90a0'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.font=`600 ${sw*0.07}px ${BODY}`; ctx.fillText('Tap to add',sx+sw/2,sy+sh*0.45); ctx.fillText('screenshot',sx+sw/2,sy+sh*0.45+sw*0.09); }
+  ctx.restore();
+  ctx.restore();
+}
+function rimFor(bg){ return '#A0A0A0'; }
+
+const T = {
+  id:'tilt', name:'Bold Tilt',
+  defaults:{ bgMode:'solid', preset:null, c1:'#F6CED3', c2:'#F6CED3', text:'dark', textColor:'#302D2D', accent:'#F75F7C' },
+  fields:{ subtitle:'Subtitle', subtitleMultiline:true, accent:true, tilt:true,
+           titleHint:'Title · *word* = accent colour' },
+  render(ctx,W,H,card,s){
+    fillBg(ctx,W,H,s);
+    const col=s.textColor||'#302D2D', acc=s.accent||'#F75F7C';
+    // reference is 1290 x 2796; keep proportions on any export size
+    const u=Math.min(W, H/2.1674*1.0);
+    const x=W*0.115, maxW=W*0.84;
+    let y=H*0.074;
+    y=drawRich(ctx,{text:card.title,x,y,maxW,size:u*0.098,font:HEAD,weight:800,color:col,accent:acc,lh:1.08,maxLines:4,spacing:-0.012});
+    if(card.subtitle && card.subtitle.trim()){
+      y+=u*0.05;
+      const sc=allAccent(card.title)?acc:col;
+      y=drawRich(ctx,{text:card.subtitle,x:x+u*0.006,y,maxW:W*0.78,size:u*0.044,font:BODY,weight:700,color:sc,accent:acc,lh:1.22,maxLines:3,spacing:-0.005});
+    }
+    // phone
+    const ratio=s.frame==='iphone'?2.0:2.06, top=y+u*0.075, bottomPad=H*0.05;
+    const availH=H-top-bottomPad;
+    let pw=Math.min(W*0.65, availH/ratio), ph=pw*ratio;
+    const tilt=card.tilt&&card.tilt!=='auto'?card.tilt:((card.idx||0)%2===0?'right':'left');
+    const ang={right:0.075,left:-0.06,straight:0}[tilt]||0;
+    drawPhone(ctx,W*0.5,top+ph/2,pw,ph,ang,card.img,{rim:rimFor(s.c1),radius:s.frame==='iphone'?0.14:0.12});
+  }
+};
+T.version = 1;
+T.fonts = ['https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Inter:wght@600;700&display=swap'];
+T.fontFaces = ['800 40px Poppins','700 40px Poppins','600 40px Inter','700 40px Inter'];
+T.sample = [
+  {title:'Try new\nproducts\nevery *month.*', subtitle:'Try New Products\nEvery Month', tilt:'right'},
+  {title:'*Discover\ntrending beauty\nitems today.*', subtitle:'Stay Updated With\nLatest Products', tilt:'left'},
+  {title:'Explore makeup,\nskincare, and\n*more.*', subtitle:'Discover Beauty\nFavorites Just For You', tilt:'straight'},
+  {title:'*Receive new\nproducts every\nmonth.*', subtitle:'Get Fresh Beauty\nItems Monthly', tilt:'right'},
+  {title:'Enjoy curated\npicks\n*monthly.*', subtitle:'Receive Exciting\nItems Every Month', tilt:'left'}
+];
+window.ShotTemplate = T;
+
+if (window.parent === window) {
+  const st = { frame:'android', ...T.defaults };
+  const draw = () => { const box=document.getElementById('demo'); box.innerHTML='';
+    T.sample.forEach((c,i) => { const cv=document.createElement('canvas'); cv.width=430; cv.height=932; box.appendChild(cv);
+      T.render(cv.getContext('2d'),430,932,{img:null,idx:i,...c},st); }); };
+  (document.fonts ? Promise.all(T.fontFaces.map(f=>document.fonts.load(f))) : Promise.resolve()).then(draw, draw);
+}
+})();
+</script>
+</body>
+</html>

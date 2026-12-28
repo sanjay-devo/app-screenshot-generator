@@ -10,6 +10,11 @@
       "id": "clean",
       "name": "Clean Light",
       "file": "clean.html"
+    },
+    {
+      "id": "tilt",
+      "name": "Bold Tilt",
+      "file": "tilt.html"
     }
   ]
 }
