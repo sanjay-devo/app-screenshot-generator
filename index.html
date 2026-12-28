@@ -474,7 +474,7 @@ $('#presets').innerHTML=PRESETS.map(p=>`<button data-id="${p.id}" aria-label="${
 $('#presets').querySelectorAll('button').forEach(b=>b.onclick=()=>{ const p=PRESETS.find(x=>x.id===b.dataset.id); Object.assign(state,{preset:p.id,c1:p.a,c2:p.b,text:p.text,textColor:textFrom(p.text)}); syncControls(); renderAll(); });
 $('#sizeSel').onchange=e=>{ state.size=e.target.value; syncControls(); renderAll(); toast(SIZES[state.size].label); };
 $('#frameSel').onchange=e=>{ state.frame=e.target.value; renderAll(); };
-$('#tplSel').onchange=e=>{ useTemplate(e.target.value).then(()=>TPL&&toast((TPL.name)+' template','info')); };
+$('#tplSel').onchange=e=>{ useTemplate(e.target.value).then(()=>TPL&&toast($('#tplSel').selectedOptions[0].textContent+' template','info')); };
 
 /* ---------- Theme ---------- */
 function setTheme(t){ document.documentElement.dataset.theme=t; $('#themeBtn').innerHTML=icon(t==='dark'?'sun':'moon'); try{localStorage.setItem('shotkit-theme',t);}catch{} }
@@ -485,7 +485,7 @@ setTheme((()=>{try{return localStorage.getItem('shotkit-theme')}catch{return nul
 syncControls();
 loadRegistry().then(list=>{
   if(!list.length) throw new Error('empty registry');
-  $('#tplSel').innerHTML=list.map(t=>`<option value="${t.id}">${t.name}</option>`).join('');
+  $('#tplSel').innerHTML=list.map((t,i)=>`<option value="${t.id}">#${String(i+1).padStart(3,'0')} ${t.name}</option>`).join('');
   let saved=null; try{saved=localStorage.getItem('shotkit-template')}catch{}
   const selected=list.some(t=>t.id===saved)?saved:list[0].id;
   return useTemplate(selected,{seed:true});

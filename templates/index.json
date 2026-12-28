@@ -2,6 +2,11 @@
   "version": 1,
   "templates": [
     {
+      "id": "tilt",
+      "name": "Bold Tilt",
+      "file": "tilt.html"
+    },
+    {
       "id": "hero",
       "name": "Gradient Hero",
       "file": "hero.html"
@@ -10,11 +15,6 @@
       "id": "clean",
       "name": "Clean Light",
       "file": "clean.html"
-    },
-    {
-      "id": "tilt",
-      "name": "Bold Tilt",
-      "file": "tilt.html"
     }
   ]
 }
