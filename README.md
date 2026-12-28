@@ -8,7 +8,7 @@ Single-file (`index.html`) screenshot generator for **Google Play** (first prior
 - Upload one or many screenshots (drag & drop or picker); drop on a card to replace
 - Live editable title + subtitle/badge per screenshot, reorder, delete
 - Pluggable templates from `/templates`: **Gradient Hero** (laurel badge + stars) and **Clean Light**
-- Background: solid, 2-color gradient, 8 presets · light/dark text toggle
+- Background: solid, 2-color gradient, 8 presets · any text/background color via hue + shade sliders or #hex field
 - Android punch-hole or iPhone Dynamic Island frame
 - Export sizes: Play 1080×1920 (9:16), Play 1080×2160 (2:1), Play HD 1440×2560, App Store 1290×2796
 - Download PNG per card or all as ZIP (JSZip)

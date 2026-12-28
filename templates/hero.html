@@ -24,7 +24,7 @@
      id, name, version, fonts[], fontFaces[], defaults{bgMode,preset,c1,c2,text},
      fields{subtitle:label, badge:bool}, sample[], render(ctx, W, H, card, state)
    card  = { img:HTMLImageElement|null, title, subtitle, badge }
-   state = { bgMode, c1, c2, text:'light'|'dark', frame:'android'|'iphone' }
+   state = { bgMode, c1, c2, textColor:'#RRGGBB' (fallback text:'light'|'dark'), frame:'android'|'iphone' }
    ========================================================= */
 (function(){
 const FONT = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -94,7 +94,7 @@ function drawPhone(ctx,x,y,w,img,o){
   else { const cr=sw*0.032; ctx.beginPath(); ctx.arc(sx+sw/2,sy+sw*0.055,cr,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#1d2433'; ctx.beginPath(); ctx.arc(sx+sw/2-cr*0.25,sy+sw*0.055-cr*0.25,cr*0.35,0,Math.PI*2); ctx.fill(); }
   return h;
 }
-function textColor(s){ return s.text==='light' ? '#ffffff' : '#141a2a'; }
+function textColor(s){ return s.textColor || (s.text==='light' ? '#ffffff' : '#141a2a'); }
 
 
 const T =

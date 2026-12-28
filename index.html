@@ -99,7 +99,7 @@ main{min-width:0}
 .shot canvas{display:block;width:100%;height:auto}
 .num{position:absolute;bottom:8px;left:8px;font-family:var(--mono);font-size:.6875rem;background:var(--secondary);color:var(--white);padding:2px 6px;border-radius:4px}
 .card textarea{resize:vertical;min-height:62px;line-height:1.4;font-weight:600}
-.actions{display:grid;grid-template-columns:1fr auto auto auto auto;gap:6px}
+.actions{display:grid;grid-template-columns:1fr auto auto auto;gap:6px}
 .actions .btn{padding:10px 12px}
 .actions .sq{padding:10px;width:40px}
 .empty{grid-column:1/-1;border:1px dashed var(--neutral);border-radius:var(--r);padding:var(--lg) var(--md);display:flex;flex-direction:column;align-items:flex-start;gap:12px}
@@ -116,6 +116,20 @@ main{min-width:0}
 [data-theme="dark"] .toast{background:var(--accent);color:var(--secondary)}
 @keyframes tin{from{opacity:0;transform:translateY(16px)}}
 @keyframes tout{to{opacity:0;transform:translateY(16px)}}
+/* color control: swatch + hex field + hue & shade sliders */
+.cc{border:1px solid var(--border);border-radius:var(--r);padding:10px;background:var(--surface)}
+.cc-top{display:flex;align-items:center;gap:10px}
+.cc-top .sw{width:36px;height:36px;border-radius:6px;border:1px solid var(--border);position:relative;overflow:hidden;flex:none;cursor:pointer}
+.cc-top .sw input{position:absolute;inset:-8px;width:calc(100% + 16px);height:calc(100% + 16px);opacity:0;cursor:pointer}
+.cc-top .nm{font-size:.8125rem;color:var(--muted);font-weight:500;min-width:52px}
+.cc-top .hex{flex:1;min-width:0;font-family:var(--mono);font-size:.875rem;text-transform:uppercase;padding:8px 10px}
+.cc-top .hex.bad{border-color:var(--primary)}
+.cc input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;border-radius:11px;margin:10px 0 0;border:1px solid var(--border);outline:none;cursor:pointer;touch-action:pan-y}
+.cc input[type=range].hue{background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+.cc input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;border:2px solid #1A1A1A;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.cc input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid #1A1A1A}
+.quick{display:flex;gap:8px;flex-wrap:wrap}
+.quick button{width:32px;height:32px;border-radius:6px;border:1px solid var(--border);cursor:pointer}
 #tplHost{position:absolute;width:0;height:0;border:0;visibility:hidden}
 
 @media (max-width:767px){
@@ -125,7 +139,7 @@ main{min-width:0}
   .app{grid-template-columns:1fr;gap:24px;padding:12px 1rem 64px}
   aside{position:static}
   .grid{grid-template-columns:1fr}
-  .actions{grid-template-columns:repeat(4,1fr)}
+  .actions{grid-template-columns:repeat(3,1fr)}
   .actions .dl{grid-column:1/-1}
   .actions .sq{width:auto}
   #toasts{left:1rem;right:1rem;width:auto;bottom:1rem}
@@ -135,19 +149,12 @@ main{min-width:0}
 <body>
 <header>
   <div class="bar">
-    <div class="mark"><i></i>ShotKit <small>v2 · local</small></div>
+    <div class="mark"><i></i>ShotKit</div>
     <button class="btn ghost sq" id="themeBtn" aria-label="Toggle theme"></button>
     <button class="btn primary" id="zipBtn"><svg class="i"><use href="#i-download"/></svg><span class="hide-sm">Download all</span> ZIP</button>
   </div>
 </header>
 
-<section class="intro">
-  <h1>Store screenshots,<br/>set on a <span>grid.</span></h1>
-  <div>
-    <p>Upload app screens, write the headline, export Play Store and App Store images. Everything stays in your browser.</p>
-    <div class="meta"><span>EXPORT <b id="metaSize">1080 × 1920</b></span><span>TEMPLATE <b id="metaTpl">—</b></span><span>FILES <b>PNG / ZIP</b></span></div>
-  </div>
-</section>
 
 <div class="app">
   <aside>
@@ -180,16 +187,17 @@ main{min-width:0}
     <div class="sec stack">
       <h3><em>04</em>Background</h3>
       <div class="seg" id="bgSeg"><button data-v="solid">Solid</button><button data-v="gradient">Gradient</button><button data-v="preset">Presets</button></div>
-      <div class="colors" id="colorRow">
-        <label class="color"><input type="color" id="c1" /><code id="c1t"></code></label>
-        <label class="color" id="c2wrap"><input type="color" id="c2" /><code id="c2t"></code></label>
+      <div id="colorRow" class="stack">
+        <div class="cc" data-key="c1" data-label="Color 1"></div>
+        <div class="cc" id="c2wrap" data-key="c2" data-label="Color 2"></div>
       </div>
       <div class="presets" id="presets"></div>
     </div>
 
     <div class="sec stack">
       <h3><em>05</em>Text color</h3>
-      <div class="seg" id="txtSeg"><button data-v="light">Light</button><button data-v="dark">Dark</button></div>
+      <div class="cc" data-key="textColor" data-label="Text"></div>
+      <div class="quick" id="txtQuick"></div>
     </div>
   </aside>
 
@@ -250,7 +258,7 @@ const PRESETS=[
 ];
 
 /* ---------- State ---------- */
-const state={ template:null, size:'play', frame:'android', bgMode:'gradient', preset:'ocean', c1:'#16426b', c2:'#5f9fcd', text:'light', cards:[] };
+const state={ template:null, size:'play', frame:'android', bgMode:'gradient', preset:'ocean', c1:'#16426b', c2:'#5f9fcd', text:'light', textColor:'#FFFFFF', cards:[] };
 let TPL=null, REGISTRY=[]; const CACHE={};
 let uid=0; const newCard=(o={})=>({id:++uid,img:null,title:'Your headline here',subtitle:'',badge:'none',...o});
 
@@ -284,9 +292,9 @@ async function useTemplate(id,{applyDefaults=true,seed=false}={}){
   const entry=REGISTRY.find(t=>t.id===id)||REGISTRY[0]; if(!entry) return;
   try{
     const T=await loadTemplate(entry); TPL=T; state.template=entry.id;
-    if(applyDefaults) Object.assign(state,T.defaults||{});
+    if(applyDefaults){ Object.assign(state,T.defaults||{}); state.textColor=(T.defaults&&T.defaults.textColor)||textFrom(state.text); }
     if(seed&&!state.cards.length) (T.sample||[{}]).forEach(c=>state.cards.push(newCard(c)));
-    $('#tplSel').value=entry.id; $('#metaTpl').textContent=T.name||entry.name;
+    $('#tplSel').value=entry.id; 
     syncControls(); buildGrid();
   }catch(e){ console.error(e); toast('Could not load template "'+entry.name+'"','err'); }
 }
@@ -313,7 +321,7 @@ function buildGrid(){
   state.cards.forEach((card,i)=>{
     const el=document.createElement('div'); el.className='card'; el.style.animationDelay=(i*80)+'ms';
     el.innerHTML=`
-      <div class="shot"><canvas data-cv="${card.id}"></canvas><span class="num">${String(i+1).padStart(2,'0')}</span></div>
+      <div class="shot"><canvas data-cv="${card.id}"></canvas></div>
       <div><label class="lbl">Title</label><textarea rows="2" data-k="title"></textarea></div>
       <div><label class="lbl">${f.subtitle||'Subtitle'}</label><input type="text" data-k="subtitle" /></div>
       ${f.badge?`<div><label class="lbl">Badge style</label><select data-k="badge"><option value="laurel">Laurels</option><option value="stars">Laurels + 5 stars</option><option value="none">Hidden</option></select></div>`:''}
@@ -321,13 +329,11 @@ function buildGrid(){
         <button class="btn primary dl">${icon('download')}PNG</button>
         <button class="btn ghost sq" data-a="left" aria-label="Move left">${icon('left')}</button>
         <button class="btn ghost sq" data-a="right" aria-label="Move right">${icon('right')}</button>
-        <button class="btn ghost sq" data-a="replace" aria-label="Replace image">${icon('image')}</button>
         <button class="btn danger sq" data-a="del" aria-label="Delete">${icon('x')}</button>
       </div>`;
     el.querySelectorAll('[data-k]').forEach(inp=>{ inp.value=card[inp.dataset.k]||(inp.tagName==='SELECT'?'none':''); inp.addEventListener('input',()=>{card[inp.dataset.k]=inp.value; schedule(card);}); });
     el.querySelector('.shot').onclick=()=>replaceFor(card);
     el.querySelector('.dl').onclick=()=>downloadOne(card,i);
-    el.querySelector('[data-a=replace]').onclick=()=>replaceFor(card);
     el.querySelector('[data-a=del]').onclick=()=>{ state.cards.splice(state.cards.indexOf(card),1); buildGrid(); toast('Screenshot removed'); };
     el.querySelector('[data-a=left]').onclick=()=>move(card,-1);
     el.querySelector('[data-a=right]').onclick=()=>move(card,1);
@@ -371,25 +377,54 @@ $('#zipBtn').onclick=async()=>{
   save(await zip.generateAsync({type:'blob'}),`screenshots-${state.template}-${SIZES[state.size].w}x${SIZES[state.size].h}.zip`); toast('ZIP downloaded','ok');
 };
 
+/* ---------- Color control ---------- */
+const normHex=v=>{ v=(v||'').trim().replace(/^#/,''); if(/^[0-9a-f]{3}$/i.test(v)) v=v.split('').map(c=>c+c).join(''); return /^[0-9a-f]{6}$/i.test(v)?'#'+v.toUpperCase():null; };
+function hexToHsl(h){ const n=parseInt(h.slice(1),16); let r=(n>>16)/255,g=((n>>8)&255)/255,b=(n&255)/255; const mx=Math.max(r,g,b),mn=Math.min(r,g,b); let H=0,S=0,L=(mx+mn)/2; const d=mx-mn;
+  if(d){ S=L>.5?d/(2-mx-mn):d/(mx+mn); H=mx===r?((g-b)/d+(g<b?6:0)):mx===g?((b-r)/d+2):((r-g)/d+4); H*=60; } return [H,S*100,L*100]; }
+function hslToHex(h,s,l){ s/=100; l/=100; const k=n=>(n+h/30)%12, a=s*Math.min(l,1-l), f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));
+  return '#'+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('').toUpperCase(); }
+const CC={};
+function setColor(key,hex,from){
+  state[key]=hex; if(key==='c1'&&state.bgMode==='solid') state.c2=hex; if(key==='c1'||key==='c2') state.preset=null;
+  paintCC(key,from); if(key!=='textColor') $('#presets').querySelectorAll('button').forEach(b=>b.classList.remove('on')); renderAll();
+}
+function paintCC(key,from){
+  const c=CC[key]; if(!c) return; const hex=state[key]||'#FFFFFF'; const [h,sat,l]=hexToHsl(hex);
+  if(from!=='hue'&&sat>2) c.h=h; if(from!=='shade') c.l=l; c.s=sat>2?sat:(c.s||90);
+  c.sw.style.background=hex; c.pick.value=hex.toLowerCase(); if(from!=='hex'){ c.hex.value=hex; c.hex.classList.remove('bad'); }
+  c.hue.value=Math.round(c.h); c.shade.value=Math.round(c.l);
+  c.shade.style.background=`linear-gradient(90deg,#1A1A1A,hsl(${c.h},${c.s}%,50%),#FFFFFF)`;
+}
+document.querySelectorAll('.cc').forEach(el=>{
+  const key=el.dataset.key;
+  el.innerHTML=`<div class="cc-top"><label class="sw"><input type="color" aria-label="${el.dataset.label} picker"></label><span class="nm">${el.dataset.label}</span><input type="text" class="hex" maxlength="7" spellcheck="false" autocomplete="off" aria-label="${el.dataset.label} hex"></div>
+    <input type="range" class="hue" min="0" max="360" aria-label="${el.dataset.label} hue"><input type="range" class="shade" min="0" max="100" aria-label="${el.dataset.label} shade">`;
+  const c=CC[key]={sw:el.querySelector('.sw'),pick:el.querySelector('input[type=color]'),hex:el.querySelector('.hex'),hue:el.querySelector('.hue'),shade:el.querySelector('.shade'),h:210,s:90,l:50};
+  c.pick.oninput=e=>setColor(key,e.target.value.toUpperCase());
+  c.hex.oninput=()=>{ const v=normHex(c.hex.value); c.hex.classList.toggle('bad',!v); if(v) setColor(key,v,'hex'); };
+  c.hex.onblur=()=>{ c.hex.value=state[key]; c.hex.classList.remove('bad'); };
+  c.hue.oninput=()=>{ c.h=+c.hue.value; if(c.l<4||c.l>96) c.l=50; if(c.s<10) c.s=90; setColor(key,hslToHex(c.h,c.s,c.l),'hue'); };
+  c.shade.oninput=()=>{ c.l=+c.shade.value; setColor(key,hslToHex(c.h,c.s,c.l),'shade'); };
+});
+$('#txtQuick').innerHTML=['#FFFFFF','#1A1A1A','#141A2A','#D82C2C','#0033A0','#F5C542'].map(h=>`<button data-h="${h}" style="background:${h}" aria-label="Text ${h}"></button>`).join('');
+$('#txtQuick').querySelectorAll('button').forEach(b=>b.onclick=()=>setColor('textColor',b.dataset.h));
+const textFrom=t=>t==='dark'?'#141A2A':'#FFFFFF';
+
 /* ---------- Controls ---------- */
 function shade(hex){ const n=parseInt(hex.slice(1),16),f=v=>Math.max(0,Math.min(255,v)); const r=f((n>>16)+60),g=f(((n>>8)&255)+60),b=f((n&255)+60); return '#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1); }
 function segment(el,val,on){ el.querySelectorAll('button').forEach(b=>{ b.classList.toggle('on',b.dataset.v===val); b.onclick=()=>on(b.dataset.v); }); }
 function syncControls(){
   segment($('#bgSeg'),state.bgMode,v=>{ state.bgMode=v; if(v==='gradient'&&state.c1===state.c2) state.c2=shade(state.c1); syncControls(); renderAll(); });
-  segment($('#txtSeg'),state.text,v=>{ state.text=v; syncControls(); renderAll(); });
-  $('#c1').value=state.c1; $('#c2').value=state.c2; $('#c1t').textContent=state.c1.toUpperCase(); $('#c2t').textContent=state.c2.toUpperCase();
-  $('#colorRow').style.display=state.bgMode==='preset'?'none':'grid';
-  $('#c2wrap').style.display=state.bgMode==='gradient'?'flex':'none';
+  ['c1','c2','textColor'].forEach(k=>{ state[k]=normHex(state[k])||state[k]; paintCC(k); });
+  $('#colorRow').style.display=state.bgMode==='preset'?'none':'block';
+  $('#c2wrap').style.display=state.bgMode==='gradient'?'block':'none';
   $('#presets').style.display=state.bgMode==='preset'?'grid':'none';
   $('#presets').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.id===state.preset));
   $('#sizeSel').value=state.size; $('#frameSel').value=state.frame; $('#sizeHint').textContent=SIZES[state.size].hint;
-  $('#metaSize').textContent=`${SIZES[state.size].w} × ${SIZES[state.size].h}`;
 }
 $('#sizeSel').innerHTML=Object.entries(SIZES).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join('');
 $('#presets').innerHTML=PRESETS.map(p=>`<button data-id="${p.id}" aria-label="${p.name}"><i style="background:${p.a===p.b?p.a:`linear-gradient(160deg,${p.a},${p.b})`}"></i><span>${p.name}</span></button>`).join('');
-$('#presets').querySelectorAll('button').forEach(b=>b.onclick=()=>{ const p=PRESETS.find(x=>x.id===b.dataset.id); Object.assign(state,{preset:p.id,c1:p.a,c2:p.b,text:p.text}); syncControls(); renderAll(); });
-$('#c1').oninput=e=>{ state.c1=e.target.value; if(state.bgMode==='solid') state.c2=state.c1; $('#c1t').textContent=state.c1.toUpperCase(); renderAll(); };
-$('#c2').oninput=e=>{ state.c2=e.target.value; $('#c2t').textContent=state.c2.toUpperCase(); renderAll(); };
+$('#presets').querySelectorAll('button').forEach(b=>b.onclick=()=>{ const p=PRESETS.find(x=>x.id===b.dataset.id); Object.assign(state,{preset:p.id,c1:p.a,c2:p.b,text:p.text,textColor:textFrom(p.text)}); syncControls(); renderAll(); });
 $('#sizeSel').onchange=e=>{ state.size=e.target.value; syncControls(); renderAll(); toast(SIZES[state.size].label); };
 $('#frameSel').onchange=e=>{ state.frame=e.target.value; renderAll(); };
 $('#tplSel').onchange=e=>{ useTemplate(e.target.value).then(()=>TPL&&toast((TPL.name)+' template','info')); };
