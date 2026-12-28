@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>ShotKit — App Store & Play Store Screenshot Generator</title>
+<meta name="description" content="Free, local, single-file screenshot generator for Google Play and App Store listings." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<style>
+  :root{
+    --bg:#050816; --panel:rgba(255,255,255,.045); --panel2:rgba(255,255,255,.08);
+    --border:rgba(255,255,255,.09); --text:#e8ecf6; --muted:#8b93ad; --accent:#4f8cff; --accent2:#7a5cff;
+    --danger:#ff5d6c; --radius:16px; --shadow:0 10px 40px rgba(0,0,0,.35);
+  }
+  [data-theme="light"]{
+    --bg:#f4f6fb; --panel:rgba(255,255,255,.8); --panel2:#eef1f8; --border:rgba(15,23,42,.09);
+    --text:#0f172a; --muted:#64748b; --shadow:0 10px 30px rgba(15,23,42,.08);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  body{min-height:100vh;background-image:radial-gradient(1200px 600px at 10% -10%,rgba(79,140,255,.12),transparent 60%),radial-gradient(900px 500px at 110% 10%,rgba(122,92,255,.10),transparent 60%)}
+  [data-theme="light"] body{background-image:none}
+  button,select,input,textarea{font:inherit;color:inherit}
+  .glass{background:var(--panel);border:1px solid var(--border);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-radius:var(--radius)}
+
+  /* header */
+  header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid var(--border);background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:-.02em;font-size:18px;margin-right:auto}
+  .logo i{width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;font-style:normal;color:#fff;font-size:16px}
+  .logo small{font-weight:600;color:var(--muted);font-size:12px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 14px;border-radius:12px;border:1px solid var(--border);background:var(--panel2);cursor:pointer;font-weight:600;font-size:14px;white-space:nowrap;transition:transform .08s}
+  .btn:active{transform:scale(.97)}
+  .btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;color:#fff}
+  .btn.danger{color:var(--danger)}
+  .btn.icon{padding:10px;width:42px}
+
+  /* layout */
+  .app{display:grid;grid-template-columns:320px 1fr;gap:18px;padding:18px;max-width:1600px;margin:0 auto}
+  aside{position:sticky;top:76px;align-self:start;display:flex;flex-direction:column;gap:14px;max-height:calc(100vh - 94px);overflow:auto;padding-bottom:6px}
+  .sec{padding:14px}
+  .sec h3{margin:0 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
+  .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;background:var(--panel2);border-radius:12px;border:1px solid var(--border)}
+  .seg button{border:0;background:transparent;padding:9px 6px;border-radius:9px;cursor:pointer;font-weight:600;font-size:13px;color:var(--muted)}
+  .seg button.on{background:var(--accent);color:#fff}
+  select,.field input[type=text],textarea{width:100%;padding:10px 12px;border-radius:11px;border:1px solid var(--border);background:var(--panel2);outline:none}
+  select:focus,input:focus,textarea:focus{border-color:var(--accent)}
+  select option{background:#11172b;color:#e8ecf6}
+  [data-theme="light"] select option{background:#fff;color:#0f172a}
+  .row{display:flex;gap:10px;align-items:center}
+  .row+.row,.seg+.row,.row+.seg,.seg+.presets,.row+.presets{margin-top:10px}
+  .color{flex:1;display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:11px;border:1px solid var(--border);background:var(--panel2);font-size:13px;color:var(--muted)}
+  .color input{width:34px;height:30px;border:0;padding:0;background:none;border-radius:8px;cursor:pointer}
+  .presets{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .presets button{aspect-ratio:1;border-radius:12px;border:2px solid transparent;cursor:pointer;position:relative}
+  .presets button.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--bg) inset}
+  .presets button span{position:absolute;left:0;right:0;bottom:-18px;font-size:10px;color:var(--muted);font-weight:600}
+  .presets{padding-bottom:16px}
+  .drop{border:1.5px dashed color-mix(in srgb,var(--accent) 55%,transparent);border-radius:14px;padding:18px;text-align:center;cursor:pointer;background:color-mix(in srgb,var(--accent) 7%,transparent)}
+  .drop.over{background:color-mix(in srgb,var(--accent) 18%,transparent)}
+  .drop b{display:block;font-size:14px;margin-bottom:4px}
+  .drop small{color:var(--muted);font-size:12px}
+  .hint{font-size:11.5px;color:var(--muted);margin-top:8px;line-height:1.45}
+
+  /* cards */
+  main{min-width:0}
+  .toolbar{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+  .toolbar h2{margin:0;font-size:18px;letter-spacing:-.01em;margin-right:auto}
+  .toolbar .muted{color:var(--muted);font-size:13px;font-weight:500}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
+  .card{padding:12px;display:flex;flex-direction:column;gap:10px}
+  .card.drag-over{outline:2px dashed var(--accent)}
+  .canvas-wrap{position:relative;border-radius:14px;overflow:hidden;background:#0b1020;cursor:pointer;box-shadow:var(--shadow)}
+  .canvas-wrap canvas{display:block;width:100%;height:auto}
+  .num{position:absolute;bottom:8px;left:8px;background:rgba(0,0,0,.55);color:#fff;font-size:11px;font-weight:700;padding:3px 8px;border-radius:20px}
+  .card textarea{resize:vertical;min-height:58px;line-height:1.35;font-weight:600}
+  .card .field input{font-size:14px}
+  .card .actions{display:grid;grid-template-columns:1fr auto auto auto auto;gap:6px}
+  .card .actions .btn{padding:9px 10px;font-size:13px}
+  .lbl{font-size:11px;color:var(--muted);font-weight:600;margin:0 0 4px 2px;display:block}
+  .empty{padding:40px 20px;text-align:center;color:var(--muted)}
+
+  /* toast */
+  #toasts{position:fixed;z-index:100;left:50%;bottom:22px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:calc(100% - 32px);max-width:420px}
+  .toast{pointer-events:auto;display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:14px;background:rgba(17,23,43,.92);color:#e8ecf6;border:1px solid rgba(255,255,255,.1);box-shadow:0 10px 30px rgba(0,0,0,.4);backdrop-filter:blur(12px);font-size:14px;font-weight:500;animation:tin .25s ease;width:100%}
+  .toast .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
+  .toast.ok .dot{background:#2fd38a}.toast.err .dot{background:var(--danger)}
+  .toast.out{animation:tout .25s ease forwards}
+  @keyframes tin{from{opacity:0;transform:translateY(10px)}}
+  @keyframes tout{to{opacity:0;transform:translateY(10px)}}
+
+  @media (max-width:860px){
+    .app{grid-template-columns:1fr;padding:12px;gap:12px}
+    aside{position:static;max-height:none;overflow:visible}
+    header{padding:10px 12px}
+    .logo small{display:none}
+    .hide-sm{display:none}
+    .grid{grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+    .card .actions{grid-template-columns:repeat(4,1fr)}
+    .card .actions .btn.icon{width:auto}
+    .card .actions .dl{grid-column:1/-1}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><i>✦</i>ShotKit <small>Store screenshot generator</small></div>
+  <button class="btn icon" id="themeBtn" title="Toggle theme" aria-label="Toggle theme">☀</button>
+  <button class="btn primary" id="zipBtn">⬇ <span class="hide-sm">Download</span> All (ZIP)</button>
+</header>
+
+<div class="app">
+  <aside>
+    <div class="glass sec">
+      <h3>Screenshots</h3>
+      <div class="drop" id="drop">
+        <b>＋ Upload screenshots</b>
+        <small>Tap to pick or drag & drop · multiple allowed</small>
+      </div>
+      <input type="file" id="file" accept="image/*" multiple hidden />
+      <input type="file" id="replaceFile" accept="image/*" hidden />
+    </div>
+
+    <div class="glass sec">
+      <h3>Template</h3>
+      <div class="seg" id="tplSeg"></div>
+    </div>
+
+    <div class="glass sec">
+      <h3>Export size & device</h3>
+      <select id="sizeSel"></select>
+      <div class="row"><select id="frameSel">
+        <option value="android">Android · punch-hole</option>
+        <option value="iphone">iPhone · Dynamic Island</option>
+      </select></div>
+      <div class="hint" id="sizeHint"></div>
+    </div>
+
+    <div class="glass sec">
+      <h3>Background</h3>
+      <div class="seg" id="bgSeg">
+        <button data-v="solid">Solid</button><button data-v="gradient">Gradient</button><button data-v="preset">Presets</button>
+      </div>
+      <div class="row" id="colorRow">
+        <label class="color"><input type="color" id="c1" />Color 1</label>
+        <label class="color" id="c2wrap"><input type="color" id="c2" />Color 2</label>
+      </div>
+      <div class="presets" id="presets"></div>
+    </div>
+
+    <div class="glass sec">
+      <h3>Text color</h3>
+      <div class="seg" id="txtSeg"><button data-v="light">Light</button><button data-v="dark">Dark</button></div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="toolbar">
+      <h2>Your screenshots <span class="muted" id="count"></span></h2>
+      <button class="btn" id="addBtn">＋ Add</button>
+    </div>
+    <div class="grid" id="grid"></div>
+  </main>
+</div>
+
+<div id="toasts"></div>
+
+<script>
+/* =========================================================
+   ShotKit — single-file store screenshot generator
+   Add a template: push an object into TEMPLATES (see below).
+   ========================================================= */
+
+/* ---------- Export sizes (Android first) ---------- */
+const SIZES = {
+  play:     { label:'Google Play · 1080 × 1920 (9:16)', w:1080, h:1920, hint:'Play recommended 9:16. Eligible for featuring.' },
+  playTall: { label:'Google Play · 1080 × 2160 (2:1)',  w:1080, h:2160, hint:'Tallest ratio Google Play allows (max 2:1).' },
+  playHD:   { label:'Google Play HD · 1440 × 2560',     w:1440, h:2560, hint:'Extra-crisp 9:16 for Play.' },
+  ios67:    { label:'App Store 6.7" · 1290 × 2796',     w:1290, h:2796, hint:'iPhone 6.7" / 6.9" App Store size. Too tall for Google Play.' },
+};
+
+/* ---------- Background presets ---------- */
+const PRESETS = [
+  { id:'ocean',   name:'Ocean',   a:'#16426b', b:'#5f9fcd', text:'light' },
+  { id:'sky',     name:'Sky',     a:'#79acd2', b:'#d6e7f4', text:'dark'  },
+  { id:'mist',    name:'Mist',    a:'#cfe2ef', b:'#f1f6fa', text:'dark'  },
+  { id:'clean',   name:'Clean',   a:'#f3f5f8', b:'#f3f5f8', text:'dark'  },
+  { id:'night',   name:'Night',   a:'#050816', b:'#1d2a5c', text:'light' },
+  { id:'violet',  name:'Violet',  a:'#3b1f7a', b:'#8f63ff', text:'light' },
+  { id:'mint',    name:'Mint',    a:'#0b8a7e', b:'#7be3c3', text:'light' },
+  { id:'sunset',  name:'Sunset',  a:'#ff6a5b', b:'#ffb37a', text:'light' },
+];
+
+/* ---------- Canvas helpers ---------- */
+const FONT = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+function rr(ctx,x,y,w,h,r){ r=Math.max(0,Math.min(r,w/2,h/2)); ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+function setSpacing(ctx,px){ if('letterSpacing' in ctx) ctx.letterSpacing = px+'px'; }
+function wrap(ctx,text,maxW){
+  const out=[]; (text||'').split('\n').forEach(par=>{
+    const words=par.split(/\s+/).filter(Boolean); if(!words.length){ out.push(''); return; }
+    let line=words[0];
+    for(let i=1;i<words.length;i++){ const t=line+' '+words[i]; if(ctx.measureText(t).width<=maxW) line=t; else { out.push(line); line=words[i]; } }
+    out.push(line);
+  }); return out;
+}
+/* draws centered wrapped text, auto-shrinks to maxLines; returns bottom y */
+function drawText(ctx,{text,x,y,maxW,size,weight=800,color,lh=1.1,maxLines=3,spacing=-0.02,minSize}){
+  if(!text||!text.trim()) return y;
+  let s=size, lines; minSize=minSize||size*0.6;
+  do{ ctx.font=`${weight} ${s}px ${FONT}`; setSpacing(ctx,s*spacing); lines=wrap(ctx,text,maxW); if(lines.length<=maxLines) break; s*=0.94; } while(s>minSize);
+  ctx.fillStyle=color; ctx.textAlign='center'; ctx.textBaseline='top';
+  lines.forEach((l,i)=>ctx.fillText(l,x,y+i*s*lh));
+  setSpacing(ctx,0);
+  return y+lines.length*s*lh;
+}
+function fillBg(ctx,W,H,s){
+  if(s.bgMode==='solid'||(s.bgMode==='preset'&&s.c1===s.c2)){ ctx.fillStyle=s.c1; ctx.fillRect(0,0,W,H); return; }
+  const g=ctx.createLinearGradient(0,0,W*0.35,H); g.addColorStop(0,s.c1); g.addColorStop(1,s.c2);
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+}
+function star(ctx,cx,cy,r){ ctx.beginPath(); for(let i=0;i<10;i++){ const a=-Math.PI/2+i*Math.PI/5, rad=i%2?r*0.45:r; ctx.lineTo(cx+Math.cos(a)*rad,cy+Math.sin(a)*rad);} ctx.closePath(); ctx.fill(); }
+/* laurel branch; x,y = inner anchor, size = height */
+function laurel(ctx,x,y,size,color,mirror){
+  ctx.save(); ctx.translate(x,y); if(mirror) ctx.scale(-1,1);
+  const R=size*0.55; ctx.translate(R*0.95,0); ctx.fillStyle=color; ctx.strokeStyle=color; ctx.lineWidth=size*0.025; ctx.lineCap='round';
+  ctx.beginPath(); ctx.arc(0,0,R,Math.PI*0.62,Math.PI*1.38); ctx.stroke();
+  const n=6;
+  for(let i=0;i<n;i++){
+    const a=Math.PI*(0.66+i*0.135), px=Math.cos(a)*R, py=Math.sin(a)*R, tan=a+Math.PI/2, L=size*0.12, T=size*0.05;
+    [[ -0.55, 1.18],[0.55,0.86]].forEach(([rot,off])=>{
+      ctx.save(); ctx.translate(Math.cos(a)*R*off,Math.sin(a)*R*off); ctx.rotate(tan+rot+(i<n/2?0:0)); ctx.beginPath(); ctx.ellipse(0,0,L,T,0,0,Math.PI*2); ctx.fill(); ctx.restore();
+    });
+  }
+  ctx.restore();
+}
+/* phone frame + screenshot */
+function drawPhone(ctx,x,y,w,img,o){
+  const style=o.style, h=w*(style==='iphone'?2.04:2.1), r=w*(style==='iphone'?0.16:0.12);
+  // shadow
+  ctx.save(); ctx.shadowColor=o.shadow||'rgba(0,0,0,.35)'; ctx.shadowBlur=w*0.09; ctx.shadowOffsetY=w*0.035;
+  rr(ctx,x,y,w,h,r); ctx.fillStyle=o.rim; ctx.fill(); ctx.restore();
+  // side buttons
+  ctx.fillStyle=o.rim; const bw=w*0.012;
+  if(style==='iphone'){ rr(ctx,x-bw,y+h*0.17,bw*1.5,h*0.045,bw); ctx.fill(); rr(ctx,x-bw,y+h*0.24,bw*1.5,h*0.075,bw); ctx.fill(); rr(ctx,x+w-bw*0.5,y+h*0.25,bw*1.5,h*0.11,bw); ctx.fill(); }
+  else { rr(ctx,x+w-bw*0.5,y+h*0.2,bw*1.5,h*0.12,bw); ctx.fill(); rr(ctx,x+w-bw*0.5,y+h*0.36,bw*1.5,h*0.06,bw); ctx.fill(); }
+  // rim + bezel
+  rr(ctx,x,y,w,h,r); ctx.fillStyle=o.rim; ctx.fill();
+  if(o.rimHi){ ctx.strokeStyle=o.rimHi; ctx.lineWidth=w*0.004; rr(ctx,x+w*0.003,y+w*0.003,w-w*0.006,h-w*0.006,r); ctx.stroke(); }
+  const b1=w*o.rimW; rr(ctx,x+b1,y+b1,w-2*b1,h-2*b1,r-b1); ctx.fillStyle=o.bezel; ctx.fill();
+  const b2=w*o.bezelW, sx=x+b1+b2, sy=y+b1+b2, sw=w-2*(b1+b2), sh=h-2*(b1+b2), sr=r-b1-b2*0.7;
+  ctx.save(); rr(ctx,sx,sy,sw,sh,sr); ctx.clip();
+  if(img){ const sc=Math.max(sw/img.width,sh/img.height); ctx.drawImage(img,sx+(sw-img.width*sc)/2,sy,img.width*sc,img.height*sc); }
+  else { const g=ctx.createLinearGradient(sx,sy,sx,sy+sh); g.addColorStop(0,'#e9edf5'); g.addColorStop(1,'#cfd6e4'); ctx.fillStyle=g; ctx.fillRect(sx,sy,sw,sh);
+    ctx.fillStyle='#7b86a1'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.font=`600 ${sw*0.07}px ${FONT}`; ctx.fillText('Tap to add',sx+sw/2,sy+sh*0.4); ctx.fillText('screenshot',sx+sw/2,sy+sh*0.4+sw*0.09); }
+  ctx.restore();
+  // camera
+  ctx.fillStyle='#050505';
+  if(style==='iphone'){ const pw=sw*0.31, ph=sw*0.09; rr(ctx,sx+(sw-pw)/2,sy+sw*0.035,pw,ph,ph/2); ctx.fill(); }
+  else { const cr=sw*0.032; ctx.beginPath(); ctx.arc(sx+sw/2,sy+sw*0.055,cr,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#1d2433'; ctx.beginPath(); ctx.arc(sx+sw/2-cr*0.25,sy+sw*0.055-cr*0.25,cr*0.35,0,Math.PI*2); ctx.fill(); }
+  return h;
+}
+function textColor(s){ return s.text==='light' ? '#ffffff' : '#141a2a'; }
+
+/* =========================================================
+   TEMPLATES — each: { id, name, defaults, fields, render(ctx,W,H,card,state) }
+   ========================================================= */
+const TEMPLATES = [
+  {
+    id:'hero', name:'Gradient Hero',
+    defaults:{ bgMode:'gradient', preset:'ocean', c1:'#16426b', c2:'#5f9fcd', text:'light' },
+    fields:{ subtitle:'Badge text (in laurels)', badge:true },
+    render(ctx,W,H,card,s){
+      fillBg(ctx,W,H,s);
+      const col=textColor(s), pad=W*0.08;
+      let y=drawText(ctx,{text:card.title,x:W/2,y:H*0.075,maxW:W-pad*2,size:W*0.098,weight:700,color:col,lh:1.08,maxLines:3,spacing:-0.025});
+      if(card.subtitle && card.subtitle.trim() && card.badge!=='none'){
+        const hasStars=card.badge==='stars', sSize=W*0.052, starR=W*0.019;
+        ctx.font=`600 ${sSize}px ${FONT}`;
+        const lines=wrap(ctx,card.subtitle,W*0.5).slice(0,2);
+        const tw=Math.max(...lines.map(l=>ctx.measureText(l).width));
+        const blockH=(hasStars?starR*3:0)+lines.length*sSize*1.15;
+        const lh=Math.max(blockH*1.25,W*0.2); y+=W*0.05+(lh-blockH)/2; const cy=y+blockH/2;
+        laurel(ctx,W/2-tw/2-W*0.05,cy,lh,col,false);
+        laurel(ctx,W/2+tw/2+W*0.05,cy,lh,col,true);
+        ctx.fillStyle=col; let ty=y;
+        if(hasStars){ for(let i=0;i<5;i++) star(ctx,W/2+(i-2)*starR*2.6,ty+starR,starR); ty+=starR*3; }
+        ctx.textAlign='center'; ctx.textBaseline='top'; ctx.font=`600 ${sSize}px ${FONT}`;
+        lines.forEach((l,i)=>ctx.fillText(l,W/2,ty+i*sSize*1.15));
+        y+=blockH+(lh-blockH)/2;
+      }
+      const top=y+W*0.09, ratio=s.frame==='iphone'?2.04:2.1;
+      const pw=Math.min(W*0.62,(H-top)/(ratio*0.86));
+      drawPhone(ctx,(W-pw)/2,top,pw,card.img,{style:s.frame,rim:'#dfe4ea',rimHi:'#ffffff',rimW:0.012,bezel:'#0a0a0c',bezelW:0.026,shadow:'rgba(0,0,0,.35)'});
+    }
+  },
+  {
+    id:'clean', name:'Clean Light',
+    defaults:{ bgMode:'solid', preset:'clean', c1:'#f3f5f8', c2:'#f3f5f8', text:'dark' },
+    fields:{ subtitle:'Small line above title', badge:false },
+    render(ctx,W,H,card,s){
+      fillBg(ctx,W,H,s);
+      const col=textColor(s), pad=W*0.07; let y=H*0.06;
+      if(card.subtitle && card.subtitle.trim()){
+        y=drawText(ctx,{text:card.subtitle,x:W/2,y,maxW:W-pad*2,size:W*0.045,weight:600,color:col,lh:1.3,maxLines:2,spacing:0});
+        y+=W*0.05;
+      }
+      y=drawText(ctx,{text:card.title,x:W/2,y,maxW:W-pad*2,size:W*0.085,weight:700,color:col,lh:1.16,maxLines:3,spacing:0.005});
+      const top=y+W*0.07, ratio=s.frame==='iphone'?2.04:2.1;
+      const pw=Math.min(W*0.72,(H-top)/(ratio*0.93));
+      drawPhone(ctx,(W-pw)/2,top,pw,card.img,{style:s.frame,rim:'#16171a',rimHi:'#3a3c42',rimW:0.012,bezel:'#050506',bezelW:0.03,shadow:'rgba(15,23,42,.18)'});
+    }
+  },
+];
+const tplById=id=>TEMPLATES.find(t=>t.id===id)||TEMPLATES[0];
+
+/* ---------- State ---------- */
+const SAMPLE=[
+  { title:'The everything health app', subtitle:'Editors’ Choice', badge:'laurel' },
+  { title:'for all your health goals', subtitle:'1M Downloads', badge:'stars' },
+  { title:'Track recovery trends', subtitle:'', badge:'none' },
+];
+const state={ template:'hero', size:'play', frame:'android', ...TEMPLATES[0].defaults, cards:[] };
+let uid=0; const newCard=(o={})=>({ id:++uid, img:null, title:'Your headline here', subtitle:'', badge:'laurel', ...o });
+SAMPLE.forEach(c=>state.cards.push(newCard(c)));
+
+/* ---------- Toasts ---------- */
+function toast(msg,type=''){ const el=document.createElement('div'); el.className='toast '+type; el.innerHTML='<span class="dot"></span><span></span>'; el.lastChild.textContent=msg; $('#toasts').appendChild(el); setTimeout(()=>{ el.classList.add('out'); setTimeout(()=>el.remove(),260); },2600); }
+
+/* ---------- DOM helpers ---------- */
+const $=s=>document.querySelector(s);
+const PREVIEW_W=420;
+function renderCard(card,canvas){
+  const sz=SIZES[state.size], W=PREVIEW_W*Math.min(2,window.devicePixelRatio||1), H=Math.round(W*sz.h/sz.w);
+  canvas.width=W; canvas.height=H; tplById(state.template).render(canvas.getContext('2d'),W,H,card,state);
+}
+const pending=new Set(); let raf=0;
+function schedule(card){ pending.add(card.id); if(!raf) raf=requestAnimationFrame(()=>{ raf=0; pending.forEach(id=>{ const c=state.cards.find(x=>x.id===id), cv=document.querySelector(`[data-cv="${id}"]`); if(c&&cv) renderCard(c,cv); }); pending.clear(); }); }
+const renderAllPreviews=()=>state.cards.forEach(schedule);
+
+function buildGrid(){
+  const grid=$('#grid'), tpl=tplById(state.template); grid.innerHTML='';
+  $('#count').textContent=`· ${state.cards.length}`;
+  if(!state.cards.length){ grid.innerHTML='<div class="glass empty">No screenshots yet. Upload some to get started.</div>'; return; }
+  state.cards.forEach((card,i)=>{
+    const el=document.createElement('div'); el.className='glass card';
+    el.innerHTML=`
+      <div class="canvas-wrap"><canvas data-cv="${card.id}"></canvas><span class="num">${String(i+1).padStart(2,'0')}</span></div>
+      <div><label class="lbl">Title</label><textarea rows="2" data-k="title"></textarea></div>
+      <div class="field"><label class="lbl">${tpl.fields.subtitle}</label><input type="text" data-k="subtitle" /></div>
+      ${tpl.fields.badge?`<div><label class="lbl">Badge style</label><select data-k="badge"><option value="laurel">Laurels</option><option value="stars">Laurels + ★★★★★</option><option value="none">Hidden</option></select></div>`:''}
+      <div class="actions">
+        <button class="btn primary dl">⬇ PNG</button>
+        <button class="btn icon" data-a="left" aria-label="Move left">←</button>
+        <button class="btn icon" data-a="right" aria-label="Move right">→</button>
+        <button class="btn icon" data-a="replace" aria-label="Replace image">🖼</button>
+        <button class="btn icon danger" data-a="del" aria-label="Delete">✕</button>
+      </div>`;
+    el.querySelectorAll('[data-k]').forEach(inp=>{ inp.value=card[inp.dataset.k]||''; inp.addEventListener('input',()=>{ card[inp.dataset.k]=inp.value; schedule(card); }); });
+    el.querySelector('.canvas-wrap').onclick=()=>replaceFor(card);
+    el.querySelector('.dl').onclick=()=>downloadOne(card,i);
+    el.querySelector('[data-a=replace]').onclick=()=>replaceFor(card);
+    el.querySelector('[data-a=del]').onclick=()=>{ state.cards.splice(state.cards.indexOf(card),1); buildGrid(); toast('Screenshot removed'); };
+    el.querySelector('[data-a=left]').onclick=()=>move(card,-1);
+    el.querySelector('[data-a=right]').onclick=()=>move(card,1);
+    // drop onto a card to replace
+    el.addEventListener('dragover',e=>{ e.preventDefault(); el.classList.add('drag-over'); });
+    el.addEventListener('dragleave',()=>el.classList.remove('drag-over'));
+    el.addEventListener('drop',async e=>{ e.preventDefault(); e.stopPropagation(); el.classList.remove('drag-over'); const f=[...e.dataTransfer.files].find(f=>f.type.startsWith('image/')); if(f){ card.img=await loadImg(f); schedule(card); toast('Screenshot replaced','ok'); } });
+    grid.appendChild(el); schedule(card);
+  });
+}
+function move(card,d){ const i=state.cards.indexOf(card), j=i+d; if(j<0||j>=state.cards.length) return; [state.cards[i],state.cards[j]]=[state.cards[j],state.cards[i]]; buildGrid(); }
+
+/* ---------- Upload ---------- */
+function loadImg(file){ return new Promise((res,rej)=>{ const url=URL.createObjectURL(file), im=new Image(); im.onload=()=>res(im); im.onerror=rej; im.src=url; }); }
+async function addFiles(files){
+  const imgs=[...files].filter(f=>f.type.startsWith('image/')); if(!imgs.length){ toast('Please choose image files','err'); return; }
+  for(const f of imgs){
+    try{ const im=await loadImg(f); const empty=state.cards.find(c=>!c.img);
+      if(empty) empty.img=im; else state.cards.push(newCard({ img:im, title:'Your headline here', subtitle:'', badge:'none' }));
+    }catch{ toast('Could not read '+f.name,'err'); }
+  }
+  buildGrid(); toast(`${imgs.length} screenshot${imgs.length>1?'s':''} added`,'ok');
+}
+let replaceTarget=null;
+function replaceFor(card){ replaceTarget=card; $('#replaceFile').click(); }
+$('#replaceFile').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(f&&replaceTarget){ replaceTarget.img=await loadImg(f); schedule(replaceTarget); toast('Screenshot updated','ok'); } };
+$('#file').onchange=e=>{ addFiles(e.target.files); e.target.value=''; };
+const drop=$('#drop');
+drop.onclick=()=>$('#file').click();
+$('#addBtn').onclick=()=>$('#file').click();
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{ e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,()=>drop.classList.remove('over')));
+drop.addEventListener('drop',e=>{ e.preventDefault(); addFiles(e.dataTransfer.files); });
+document.addEventListener('dragover',e=>e.preventDefault());
+document.addEventListener('drop',e=>{ e.preventDefault(); if(e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
+
+/* ---------- Export ---------- */
+function exportBlob(card){
+  const sz=SIZES[state.size], c=document.createElement('canvas'); c.width=sz.w; c.height=sz.h;
+  const ctx=c.getContext('2d'); ctx.imageSmoothingQuality='high';
+  tplById(state.template).render(ctx,sz.w,sz.h,card,state);
+  return new Promise(r=>c.toBlob(r,'image/png'));
+}
+const fname=i=>`screenshot-${String(i+1).padStart(2,'0')}-${SIZES[state.size].w}x${SIZES[state.size].h}.png`;
+function save(blob,name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); }
+async function downloadOne(card,i){ toast('Rendering PNG…'); const b=await exportBlob(card); save(b,fname(i)); toast('PNG downloaded','ok'); }
+$('#zipBtn').onclick=async()=>{
+  if(!state.cards.length) return toast('Add a screenshot first','err');
+  if(typeof JSZip==='undefined') return toast('ZIP library failed to load — check connection','err');
+  toast(`Rendering ${state.cards.length} screenshots…`);
+  const zip=new JSZip();
+  for(let i=0;i<state.cards.length;i++) zip.file(fname(i),await exportBlob(state.cards[i]));
+  save(await zip.generateAsync({type:'blob'}),`screenshots-${SIZES[state.size].w}x${SIZES[state.size].h}.zip`);
+  toast('ZIP downloaded','ok');
+};
+
+/* ---------- Controls ---------- */
+function segment(el,val,on){ el.querySelectorAll('button').forEach(b=>{ b.classList.toggle('on',b.dataset.v===val); b.onclick=()=>on(b.dataset.v); }); }
+function syncControls(){
+  segment($('#tplSeg'),state.template,v=>{ state.template=v; Object.assign(state,tplById(v).defaults); syncControls(); buildGrid(); toast(tplById(v).name+' template'); });
+  segment($('#bgSeg'),state.bgMode,v=>{ state.bgMode=v; if(v==='gradient'&&state.c1===state.c2) state.c2=shade(state.c1); syncControls(); renderAllPreviews(); });
+  segment($('#txtSeg'),state.text,v=>{ state.text=v; syncControls(); renderAllPreviews(); });
+  $('#c1').value=state.c1; $('#c2').value=state.c2;
+  $('#colorRow').style.display=state.bgMode==='preset'?'none':'flex';
+  $('#c2wrap').style.display=state.bgMode==='gradient'?'flex':'none';
+  $('#presets').style.display=state.bgMode==='preset'?'grid':'none';
+  $('#presets').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.id===state.preset));
+  $('#sizeSel').value=state.size; $('#frameSel').value=state.frame; $('#sizeHint').textContent=SIZES[state.size].hint;
+}
+function shade(hex){ const n=parseInt(hex.slice(1),16), f=v=>Math.max(0,Math.min(255,v)); const r=f((n>>16)+60),g=f(((n>>8)&255)+60),b=f((n&255)+60); return '#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1); }
+$('#tplSeg').innerHTML=TEMPLATES.map(t=>`<button data-v="${t.id}">${t.name}</button>`).join('');
+$('#sizeSel').innerHTML=Object.entries(SIZES).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join('');
+$('#presets').innerHTML=PRESETS.map(p=>`<button data-id="${p.id}" style="background:linear-gradient(160deg,${p.a},${p.b})" aria-label="${p.name}"><span>${p.name}</span></button>`).join('');
+$('#presets').querySelectorAll('button').forEach(b=>b.onclick=()=>{ const p=PRESETS.find(x=>x.id===b.dataset.id); Object.assign(state,{preset:p.id,c1:p.a,c2:p.b,text:p.text}); syncControls(); renderAllPreviews(); });
+$('#c1').oninput=e=>{ state.c1=e.target.value; if(state.bgMode==='solid') state.c2=state.c1; renderAllPreviews(); };
+$('#c2').oninput=e=>{ state.c2=e.target.value; renderAllPreviews(); };
+$('#sizeSel').onchange=e=>{ state.size=e.target.value; syncControls(); renderAllPreviews(); toast(SIZES[state.size].label); };
+$('#frameSel').onchange=e=>{ state.frame=e.target.value; renderAllPreviews(); };
+
+/* ---------- Theme ---------- */
+const themeBtn=$('#themeBtn');
+function setTheme(t){ document.documentElement.dataset.theme=t; themeBtn.textContent=t==='light'?'☾':'☀'; try{localStorage.setItem('shotkit-theme',t);}catch{} }
+themeBtn.onclick=()=>setTheme(document.documentElement.dataset.theme==='light'?'dark':'light');
+setTheme((()=>{try{return localStorage.getItem('shotkit-theme')}catch{return null}})()||'dark');
+
+/* ---------- Init ---------- */
+syncControls(); buildGrid();
+(document.fonts&&document.fonts.load? Promise.all([document.fonts.load(`700 40px Inter`),document.fonts.load(`600 40px Inter`),document.fonts.load(`800 40px Inter`)]) : Promise.resolve()).then(renderAllPreviews).catch(()=>{});
+let rt; window.addEventListener('resize',()=>{ clearTimeout(rt); rt=setTimeout(renderAllPreviews,200); });
+</script>
+</body>
+</html>
