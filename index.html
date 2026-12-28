@@ -323,7 +323,9 @@ async function useTemplate(id,{applyDefaults=true,seed=false}={}){
   try{
     const T=await loadTemplate(entry); TPL=T; state.template=entry.id;
     if(applyDefaults){ Object.assign(state,T.defaults||{}); state.textColor=(T.defaults&&T.defaults.textColor)||textFrom(state.text); }
-    if(seed&&!state.cards.length) (T.sample||[{}]).forEach(c=>state.cards.push(newCard({...c,sampled:true})));
+    // untouched demo cards (no screenshot, text not edited) are rebuilt with this template's full sample set
+    if(state.cards.length && state.cards.every(c=>c.sampled&&!c.img)) state.cards=[];
+    if(!state.cards.length) (T.sample||[{}]).forEach(c=>state.cards.push(newCard({...c,sampled:true})));
     else { // cards still showing the previous template's sample text take this template's sample text
       const smp=T.sample||[]; state.cards.forEach((c,i)=>{ if(c.sampled&&smp.length){ const x=smp[i%smp.length]; c.title=x.title||''; c.subtitle=x.subtitle||''; c.badge=x.badge||'none'; c.tilt=x.tilt||'auto'; } });
     }
