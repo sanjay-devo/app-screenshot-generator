@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ShotKit template · Clean Light</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" />
+<style>
+  /* Standalone preview only (when this file is opened directly). The dashboard uses window.ShotTemplate. */
+  body{margin:0;padding:24px;background:#F2F2F2;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;color:#1A1A1A}
+  h1{font-size:1.5rem;margin:0 0 4px} p{margin:0 0 20px;color:#6b7473}
+  .row{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:20px}
+  canvas{width:100%;height:auto;border-radius:8px;border:1px solid #e3e6e6}
+</style>
+</head>
+<body>
+<h1>Clean Light</h1>
+<p>ShotKit template file. Open the dashboard and pick it from the Template dropdown.</p>
+<div class="row" id="demo"></div>
+<script>
+/* =========================================================
+   ShotKit template: Clean Light
+   Contract (read by the dashboard through window.ShotTemplate):
+     id, name, version, fonts[], fontFaces[], defaults{bgMode,preset,c1,c2,text},
+     fields{subtitle:label, badge:bool}, sample[], render(ctx, W, H, card, state)
+   card  = { img:HTMLImageElement|null, title, subtitle, badge }
+   state = { bgMode, c1, c2, text:'light'|'dark', frame:'android'|'iphone' }
+   ========================================================= */
+(function(){
+const FONT = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+function rr(ctx,x,y,w,h,r){ r=Math.max(0,Math.min(r,w/2,h/2)); ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+function setSpacing(ctx,px){ if('letterSpacing' in ctx) ctx.letterSpacing = px+'px'; }
+function wrap(ctx,text,maxW){
+  const out=[]; (text||'').split('\n').forEach(par=>{
+    const words=par.split(/\s+/).filter(Boolean); if(!words.length){ out.push(''); return; }
+    let line=words[0];
+    for(let i=1;i<words.length;i++){ const t=line+' '+words[i]; if(ctx.measureText(t).width<=maxW) line=t; else { out.push(line); line=words[i]; } }
+    out.push(line);
+  }); return out;
+}
+/* draws centered wrapped text, auto-shrinks to maxLines; returns bottom y */
+function drawText(ctx,{text,x,y,maxW,size,weight=800,color,lh=1.1,maxLines=3,spacing=-0.02,minSize}){
+  if(!text||!text.trim()) return y;
+  let s=size, lines; minSize=minSize||size*0.6;
+  do{ ctx.font=`${weight} ${s}px ${FONT}`; setSpacing(ctx,s*spacing); lines=wrap(ctx,text,maxW); if(lines.length<=maxLines) break; s*=0.94; } while(s>minSize);
+  ctx.fillStyle=color; ctx.textAlign='center'; ctx.textBaseline='top';
+  lines.forEach((l,i)=>ctx.fillText(l,x,y+i*s*lh));
+  setSpacing(ctx,0);
+  return y+lines.length*s*lh;
+}
+function fillBg(ctx,W,H,s){
+  if(s.bgMode==='solid'||(s.bgMode==='preset'&&s.c1===s.c2)){ ctx.fillStyle=s.c1; ctx.fillRect(0,0,W,H); return; }
+  const g=ctx.createLinearGradient(0,0,W*0.35,H); g.addColorStop(0,s.c1); g.addColorStop(1,s.c2);
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+}
+function star(ctx,cx,cy,r){ ctx.beginPath(); for(let i=0;i<10;i++){ const a=-Math.PI/2+i*Math.PI/5, rad=i%2?r*0.45:r; ctx.lineTo(cx+Math.cos(a)*rad,cy+Math.sin(a)*rad);} ctx.closePath(); ctx.fill(); }
+/* laurel branch; x,y = inner anchor, size = height */
+function laurel(ctx,x,y,size,color,mirror){
+  ctx.save(); ctx.translate(x,y); if(mirror) ctx.scale(-1,1);
+  const R=size*0.55; ctx.translate(R*0.95,0); ctx.fillStyle=color; ctx.strokeStyle=color; ctx.lineWidth=size*0.025; ctx.lineCap='round';
+  ctx.beginPath(); ctx.arc(0,0,R,Math.PI*0.62,Math.PI*1.38); ctx.stroke();
+  const n=6;
+  for(let i=0;i<n;i++){
+    const a=Math.PI*(0.66+i*0.135), px=Math.cos(a)*R, py=Math.sin(a)*R, tan=a+Math.PI/2, L=size*0.12, T=size*0.05;
+    [[ -0.55, 1.18],[0.55,0.86]].forEach(([rot,off])=>{
+      ctx.save(); ctx.translate(Math.cos(a)*R*off,Math.sin(a)*R*off); ctx.rotate(tan+rot+(i<n/2?0:0)); ctx.beginPath(); ctx.ellipse(0,0,L,T,0,0,Math.PI*2); ctx.fill(); ctx.restore();
+    });
+  }
+  ctx.restore();
+}
+/* phone frame + screenshot */
+function drawPhone(ctx,x,y,w,img,o){
+  const style=o.style, h=w*(style==='iphone'?2.04:2.1), r=w*(style==='iphone'?0.16:0.12);
+  // shadow
+  ctx.save(); ctx.shadowColor=o.shadow||'rgba(0,0,0,.35)'; ctx.shadowBlur=w*0.09; ctx.shadowOffsetY=w*0.035;
+  rr(ctx,x,y,w,h,r); ctx.fillStyle=o.rim; ctx.fill(); ctx.restore();
+  // side buttons
+  ctx.fillStyle=o.rim; const bw=w*0.012;
+  if(style==='iphone'){ rr(ctx,x-bw,y+h*0.17,bw*1.5,h*0.045,bw); ctx.fill(); rr(ctx,x-bw,y+h*0.24,bw*1.5,h*0.075,bw); ctx.fill(); rr(ctx,x+w-bw*0.5,y+h*0.25,bw*1.5,h*0.11,bw); ctx.fill(); }
+  else { rr(ctx,x+w-bw*0.5,y+h*0.2,bw*1.5,h*0.12,bw); ctx.fill(); rr(ctx,x+w-bw*0.5,y+h*0.36,bw*1.5,h*0.06,bw); ctx.fill(); }
+  // rim + bezel
+  rr(ctx,x,y,w,h,r); ctx.fillStyle=o.rim; ctx.fill();
+  if(o.rimHi){ ctx.strokeStyle=o.rimHi; ctx.lineWidth=w*0.004; rr(ctx,x+w*0.003,y+w*0.003,w-w*0.006,h-w*0.006,r); ctx.stroke(); }
+  const b1=w*o.rimW; rr(ctx,x+b1,y+b1,w-2*b1,h-2*b1,r-b1); ctx.fillStyle=o.bezel; ctx.fill();
+  const b2=w*o.bezelW, sx=x+b1+b2, sy=y+b1+b2, sw=w-2*(b1+b2), sh=h-2*(b1+b2), sr=r-b1-b2*0.7;
+  ctx.save(); rr(ctx,sx,sy,sw,sh,sr); ctx.clip();
+  if(img){ const sc=Math.max(sw/img.width,sh/img.height); ctx.drawImage(img,sx+(sw-img.width*sc)/2,sy,img.width*sc,img.height*sc); }
+  else { const g=ctx.createLinearGradient(sx,sy,sx,sy+sh); g.addColorStop(0,'#e9edf5'); g.addColorStop(1,'#cfd6e4'); ctx.fillStyle=g; ctx.fillRect(sx,sy,sw,sh);
+    ctx.fillStyle='#7b86a1'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.font=`600 ${sw*0.07}px ${FONT}`; ctx.fillText('Tap to add',sx+sw/2,sy+sh*0.4); ctx.fillText('screenshot',sx+sw/2,sy+sh*0.4+sw*0.09); }
+  ctx.restore();
+  // camera
+  ctx.fillStyle='#050505';
+  if(style==='iphone'){ const pw=sw*0.31, ph=sw*0.09; rr(ctx,sx+(sw-pw)/2,sy+sw*0.035,pw,ph,ph/2); ctx.fill(); }
+  else { const cr=sw*0.032; ctx.beginPath(); ctx.arc(sx+sw/2,sy+sw*0.055,cr,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#1d2433'; ctx.beginPath(); ctx.arc(sx+sw/2-cr*0.25,sy+sw*0.055-cr*0.25,cr*0.35,0,Math.PI*2); ctx.fill(); }
+  return h;
+}
+function textColor(s){ return s.text==='light' ? '#ffffff' : '#141a2a'; }
+
+
+const T =
+{
+    id:'clean', name:'Clean Light',
+    defaults:{ bgMode:'solid', preset:'clean', c1:'#f3f5f8', c2:'#f3f5f8', text:'dark' },
+    fields:{ subtitle:'Small line above title', badge:false },
+    render(ctx,W,H,card,s){
+      fillBg(ctx,W,H,s);
+      const col=textColor(s), pad=W*0.07; let y=H*0.06;
+      if(card.subtitle && card.subtitle.trim()){
+        y=drawText(ctx,{text:card.subtitle,x:W/2,y,maxW:W-pad*2,size:W*0.045,weight:600,color:col,lh:1.3,maxLines:2,spacing:0});
+        y+=W*0.05;
+      }
+      y=drawText(ctx,{text:card.title,x:W/2,y,maxW:W-pad*2,size:W*0.085,weight:700,color:col,lh:1.16,maxLines:3,spacing:0.005});
+      const top=y+W*0.07, ratio=s.frame==='iphone'?2.04:2.1;
+      const pw=Math.min(W*0.72,(H-top)/(ratio*0.93));
+      drawPhone(ctx,(W-pw)/2,top,pw,card.img,{style:s.frame,rim:'#16171a',rimHi:'#3a3c42',rimW:0.012,bezel:'#050506',bezelW:0.03,shadow:'rgba(15,23,42,.18)'});
+    }
+  };
+T.version = 1;
+T.fonts = ['https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap'];
+T.fontFaces = ['500 40px Inter','600 40px Inter','700 40px Inter','800 40px Inter'];
+T.sample = [{title:'Only app that knows your portfolio',subtitle:'600+ million dollars in portfolios under tracking',badge:'none'},{title:'Chat with your portfolio',subtitle:'',badge:'none'},{title:'Notifications to keep you updated',subtitle:'',badge:'none'}];
+window.ShotTemplate = T;
+
+/* standalone preview */
+if (window.parent === window) {
+  const st = { frame:'android', ...T.defaults };
+  const draw = () => { const box=document.getElementById('demo'); box.innerHTML='';
+    T.sample.forEach(c => { const cv=document.createElement('canvas'); cv.width=540; cv.height=960; box.appendChild(cv);
+      T.render(cv.getContext('2d'),540,960,{img:null,...c},st); }); };
+  (document.fonts ? Promise.all(T.fontFaces.map(f=>document.fonts.load(f))) : Promise.resolve()).then(draw, draw);
+}
+})();
+</script>
+</body>
+</html>

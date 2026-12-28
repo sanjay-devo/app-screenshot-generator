@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "templates": [
+    {
+      "id": "hero",
+      "name": "Gradient Hero",
+      "file": "hero.html"
+    },
+    {
+      "id": "clean",
+      "name": "Clean Light",
+      "file": "clean.html"
+    }
+  ]
+}
